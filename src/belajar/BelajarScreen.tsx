@@ -40,6 +40,8 @@ export function BelajarScreen({ bahasa, terbuka, onTerkunci, onKeluar, urlSumber
   const [mode, setMode] = useState<'atlas' | 'kuis'>('atlas');
   const [lapisan, setLapisan] = useState<Lapisan>(LAPISAN_AWAL);
   const [dipilih, setDipilih] = useState<number | null>(null);
+  /** Struktur yang penutupnya sedang ditembuskan di atlas; null bila dipilih dengan ketukan. */
+  const [dibuka, setDibuka] = useState<number | null>(null);
   const [panel, setPanel] = useState<'lapisan' | 'sumber' | null>(null);
   const [ketikan, setKetikan] = useState('');
   const [ronde, setRonde] = useState<Ronde | null>(null);
@@ -81,26 +83,41 @@ export function BelajarScreen({ bahasa, terbuka, onTerkunci, onKeluar, urlSumber
   useEffect(() => {
     const a = atlas.current;
     if (!a || mode !== 'atlas') return;
+    a.bukaHalangan(dipilih !== null && dibuka === dipilih ? dipilih : null);
     a.hapusSorot();
     if (dipilih !== null) a.setSorot(dipilih, 'pilih');
-  }, [dipilih, mode, indeks]);
+  }, [dipilih, dibuka, mode, indeks]);
 
   // Sorotan kuis: sesudah menjawab, jawaban benar hijau dan ketukan yang salah merah.
+  // Bila salah atau dilewati, yang menutupi jawabannya dibuat tembus pandang.
   useEffect(() => {
     const a = atlas.current;
     if (!a || mode !== 'kuis') return;
     a.hapusSorot();
-    if (!ronde || selesai(ronde) || !sudahDijawab(ronde)) return;
+    if (!ronde || selesai(ronde) || !sudahDijawab(ronde)) { a.bukaHalangan(null); return; }
     const target = ronde.soal[ronde.ke];
     const diketuk = ronde.jawaban[ronde.ke];
-    if (diketuk >= 0) a.setSorot(diketuk, indeks && ketukanTepat(indeks.struktur, target, diketuk) ? 'pilih' : 'salah');
+    const tepat = diketuk >= 0 && !!indeks && ketukanTepat(indeks.struktur, target, diketuk);
+    if (diketuk >= 0) a.setSorot(diketuk, tepat ? 'pilih' : 'salah');
     a.setSorot(target, 'pilih');
+    a.bukaHalangan(tepat ? null : target);
   }, [ronde, mode, indeks]);
 
   const hasilCari = useMemo(
     () => (indeks && ketikan ? cariStruktur(indeks.struktur, ketikan) : []),
     [indeks, ketikan],
   );
+
+  /**
+   * Bawa kamera ke struktur dan tembuskan penutupnya (hasil pencarian, tombol Fokus):
+   * thalamus tidak terlihat dari luar. Ketukan biasa tidak perlu, yang diketuk pasti terlihat.
+   */
+  function datangi(i: number) {
+    setDipilih(i);
+    setDibuka(i);
+    atlas.current?.fokus(i);
+    atlas.current?.bukaHalangan(i);
+  }
 
   /** Chip paket menyalakan/mematikan paket itu; paket terakhir yang tampil tidak bisa dimatikan. */
   function pilihPaket(p: PaketId) {
@@ -125,7 +142,7 @@ export function BelajarScreen({ bahasa, terbuka, onTerkunci, onKeluar, urlSumber
   }
 
   function ketuk(i: number) {
-    if (mode === 'atlas') { setDipilih(i < 0 ? null : i); return; }
+    if (mode === 'atlas') { setDipilih(i < 0 ? null : i); setDibuka(null); return; }
     if (!ronde || selesai(ronde) || sudahDijawab(ronde) || i < 0) return;
     setRonde(jawab(ronde, i, indeks?.struktur));
     // Salah: bawa kamera ke jawaban yang benar, yang mungkin di luar layar.
@@ -191,8 +208,7 @@ export function BelajarScreen({ bahasa, terbuka, onTerkunci, onKeluar, urlSumber
                     <button type="button" onClick={() => {
                       setKetikan('');
                       setLapisan((l) => (tampak?.[i] ? l : LAPISAN_KOSONG));
-                      setDipilih(i);
-                      atlas.current?.fokus(i);
+                      datangi(i);
                     }}>
                       <b>{nama(x)}</b>{sisi(x) && <em> ({sisi(x)})</em>}
                       {x.la && <span>{x.en}</span>}
@@ -250,6 +266,8 @@ export function BelajarScreen({ bahasa, terbuka, onTerkunci, onKeluar, urlSumber
           <ul>
             <li><a href="https://www.z-anatomy.com/" target="_blank" rel="noreferrer">Z-Anatomy</a>, The libre 3D atlas of anatomy (G. Kervyn, M. Zielinski, L. Vinent)</li>
             <li><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html" target="_blank" rel="noreferrer">BodyParts3D</a>, The Database Center for Life Science</li>
+            <li><a href="https://brainder.org/brain-for-blender" target="_blank" rel="noreferrer">Brain for Blender</a>, Anderson Winkler (CC BY-SA 3.0)</li>
+            <li>Cranial Nerves and Foramina, University of Dundee, CAHID (CC BY 4.0)</li>
             <li><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></li>
             {urlSumber && <li><a href={urlSumber} target="_blank" rel="noreferrer">{bahasa === 'id' ? 'Kode dan model atlas ini' : 'Source of this atlas'}</a></li>}
           </ul>
@@ -273,7 +291,7 @@ export function BelajarScreen({ bahasa, terbuka, onTerkunci, onKeluar, urlSumber
               <p className="bl-en">{s.la ? s.en : ''}<span className="bl-kat">{namaKategori(bahasa, s.kat)}</span></p>
               <p className="bl-jejak">{s.grup.map((g) => indeks.grup[g].la || indeks.grup[g].en).join(' › ')}</p>
               <div className="bl-aksi">
-                <button type="button" onClick={() => atlas.current?.fokus(dipilih)}>{t('fokus')}</button>
+                <button type="button" onClick={() => datangi(dipilih)}>{t('fokus')}</button>
                 <button type="button" aria-pressed={lapisan.isolasi === dipilih}
                   onClick={() => {
                     const lepas = lapisan.isolasi === dipilih;

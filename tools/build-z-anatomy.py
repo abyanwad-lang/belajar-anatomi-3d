@@ -14,8 +14,10 @@ Yang dibuang:
   origo/insersio (.ol/.or/.el/.er): itu alat navigasi di Blender, bukan struktur;
 - struktur bertanda kurung, mis. "(Os centrale)": varian yang tidak selalu ada;
 - yang tersembunyi di template;
-- komponen pihak ketiga berlisensi non-komersial (telinga dalam Dundee CC BY-NC-SA,
-  ginjal Lissie Cowley CC BY-NC): NONKOMERSIAL di bawah.
+- komponen pihak ketiga berlisensi non-komersial (telinga Dundee CC BY-NC-SA, ginjal
+  Lissie Cowley CC BY-NC): NONKOMERSIAL di bawah;
+- yang asal dan lisensinya tidak bisa dipastikan (ASAL_TAK_JELAS) dan bantuan gambar
+  yang bukan struktur (BUKAN_STRUKTUR).
 
 Keluaran (output/z-anatomy/raw/, tidak di-commit):
 - <paket>.glb: satu node per struktur, nama node = nama objek Z-Anatomy, material
@@ -47,7 +49,7 @@ PAKET = {
 # didesimasi dengan rasio yang sama, tetapi tidak di bawah MIN_TRIS.
 ANGGARAN = {
     'rangka': 420_000, 'otot': 600_000, 'kardio': 450_000,
-    'limfoid': 80_000, 'saraf': 300_000, 'visera': 200_000,
+    'limfoid': 80_000, 'saraf': 600_000, 'visera': 200_000,
 }
 MIN_TRIS = 300
 
@@ -56,7 +58,13 @@ MIN_TRIS = 300
 # desimasi memipihkan pipa tipis. Desimasi anggaran lalu hanya mengenai objek mesh.
 # Bawaan Z-Anatomy (12, 4) membuat 3,8 juta segitiga di kardio; (2, 1) = cincin 8 sisi,
 # dua ruas per bentang Bezier (bentangnya pendek), sekitar 280 ribu segitiga.
-RESOLUSI_KURVA = {'kardio': (2, 1)}
+# Saraf digambar dengan bentang lebih panjang (n. radialis 9 titik), jadi ruasnya digandakan.
+RESOLUSI_KURVA = {'kardio': (2, 1), 'saraf': (4, 1)}
+
+# Paket yang transformasi objeknya dipanggang ke mesh. gltfpack membulatkan posisi ke satu
+# petak untuk semua mesh; skala lokal objek saraf berbeda jauh, sehingga iris dan nukleus
+# kecil bertangga. Sesudah dipanggang petaknya seragam, sekitar 0,03 mm.
+PANGGANG = {'saraf'}
 
 BUANG_SUFFIX = {'j', 'i', 't', 's', 'st', 'g', 'ol', 'or', 'el', 'er'}
 # Diisi per paket setelah objeknya diperiksa satu per satu.
@@ -65,10 +73,25 @@ BUANG_SUFFIX = {'j', 'i', 't', 's', 'st', 'g', 'ol', 'or', 'el', 'er'}
 NONKOMERSIAL: set[str] = {
     'Intrarenal arteries of left kidney', 'Intrarenal arteries of right kidney',
     'Intrarenal veins of left kidney', 'Intrarenal veins of right kidney',
+    # "Anatomy of the Inner Ear" (Dundee) memuat membran timpani, tulang pendengaran, dan
+    # telinga dalam; BodyParts3D tidak punya satu pun, jadi di sini asalnya dari sana.
+    # N. vestibularis dan n. cochlearis menelusuri labirinnya; batang n. VIII tetap dipakai.
+    'Malleus', 'Incus', 'Stapes', 'Tympanic membrane', 'Auditory tube', 'Vestibule', 'Cochlea',
+    'Cochlear nerve', 'Vestibular nerve',
+}
+# Z-Anatomy menyebut rujukan "White matter" dari University of Washington tanpa lisensi,
+# dan sumbernya tidak ditemukan (2026-12-22). Septum pellucidum tidak ada di BodyParts3D
+# maupun Brainder, jadi mungkin dari sana juga.
+ASAL_TAK_JELAS = {'White matter of telencephalon', 'Septum pellucidum'}
+# Sumbu dan garis bantu bola mata, dan cangkang segmen yang menindih sklera.
+BUKAN_STRUKTUR = {
+    'Internal axis of eyeball', 'External axis of eyeball', 'Equator of eyeball', 'Meridians of eyeball',
+    'Anterior segment of eyeball', 'Posterior segment of eyeball', 'Ciliary body-curve',
 }
 # Objek tanpa nama di sumber ("????????" di sinus coronarius, "?x" di a. canalis
 # pterygoidei): tidak bisa diberi label atau ditanyakan, jadi tidak diambil.
 TANPA_NAMA = {'????????', '?x'}
+BUANG_NAMA = NONKOMERSIAL | ASAL_TAK_JELAS | BUKAN_STRUKTUR | TANPA_NAMA
 
 
 def pecah_nama(nama: str):
@@ -98,6 +121,48 @@ def kat_bahan(nama: str, paket: str) -> str:
     return dasar
 
 
+LOBUS = {'Frontal lobe', 'Parietal lobe', 'Temporal lobe', 'Occipital lobe', 'Limbic lobe', 'Insula'}
+MEDIA_MATA = {'Cornea', 'Anterior chamber of eyeball', 'Lens', 'Vitreous body', 'Zonular fibres'}
+
+
+def kat_saraf(obj, bahan: str):
+    """(kategori struktur, kunci warna) di paket saraf.
+
+    Material Z-Anatomy di sini kode warna, bukan jaringan (mesencephalon memakai "Frontal
+    lobe", n. XII memakai "Bone-4"), jadi kategorinya dari letaknya di pohon grup. Korteks
+    satu kategori, tetapi warnanya tetap per lobus.
+    """
+    rantai = set(rantai_grup(obj))
+    dasar, _ = pecah_nama(obj.name)
+    if 'Sense organs' in rantai:
+        if dasar in MEDIA_MATA:
+            return 'Eye media', 'Eye media'
+        return 'Eye', {'Iris': 'Iris', 'Retina': 'Retina', 'Lacrimal gland': 'Gland'}.get(dasar, 'Eye')
+    if 'Peripheral nervous system' in rantai:
+        return 'Nerve', 'Nerve'
+    if 'Leptomeninges' in rantai:
+        return 'Choroid plexus', 'Choroid plexus'
+    if 'Meninges' in rantai:
+        return 'Dura', 'Dura'
+    if bahan == 'LCR':
+        return 'Ventricle', 'Ventricle'
+    if 'Spinal cord' in rantai:
+        return ('Spinal white', 'Spinal white') if 'White matter of spinal cord' in rantai else ('Spinal grey', 'Spinal grey')
+    if bahan.startswith('Nucleus') or dasar == 'Hypothalamus':
+        return 'Nucleus', 'Nucleus'
+    if 'Cerebellum' in rantai:
+        return 'Cerebellum', 'Cerebellum'
+    if 'Brainstem' in rantai:
+        return 'Brainstem', 'Brainstem'
+    if dasar != 'Corpus callosum' and bahan in LOBUS:
+        return 'Cortex', bahan
+    if bahan == 'Interlobar sulci':
+        return 'Cortex', 'Sulcus'
+    if bahan == 'Brain-Inner':
+        return 'Cortex', 'Cortex dalam'
+    return 'White matter', 'White matter'
+
+
 def kategori(obj, paket: str) -> str:
     mats = [m.name for m in getattr(obj.data, 'materials', []) if m]
     return kat_bahan(mats[0], paket) if mats else 'Lain'
@@ -116,7 +181,7 @@ def pilih(paket: str):
             dasar, suf = pecah_nama(o.name)
             if suf in BUANG_SUFFIX or dasar.startswith('('):
                 continue
-            if not terlihat(o) or dasar in NONKOMERSIAL or dasar in TANPA_NAMA:
+            if not terlihat(o) or dasar.rstrip("'") in BUANG_NAMA:
                 continue
             hasil[o.name] = o
     return list(hasil.values())
@@ -166,6 +231,9 @@ def main():
         # kartilago sendinya): tiap slot material diganti material kategori ('k:Tendon'),
         # indeks material per poligon dibiarkan, jadi GLB membawa satu primitif per jaringan.
         slot = [kat_bahan(m.name, paket) if m else kat for m in me.materials] or [kat]
+        if paket == 'saraf':
+            slot = [kat_saraf(o, k)[1] for k in slot]
+            kat = kat_saraf(o, kat)[0]
         for k in slot:
             if k not in bahan:
                 bahan[k] = bpy.data.materials.new('k:' + k)
@@ -178,7 +246,12 @@ def main():
         o.name = f'_sumber{len(salinan)}'  # pendek: nama Blender maksimal 63 bita
         baru = bpy.data.objects.new(nama, me)
         assert baru.name == nama, nama
-        baru.matrix_world = o.matrix_world.copy()
+        if paket in PANGGANG:
+            me.transform(o.matrix_world)
+            if o.matrix_world.determinant() < 0:
+                me.flip_normals()  # sisi kiri cerminan: urutan segitiganya ikut terbalik
+        else:
+            baru.matrix_world = o.matrix_world.copy()
         col.objects.link(baru)
         salinan.append(baru)
         if nama in kurva:

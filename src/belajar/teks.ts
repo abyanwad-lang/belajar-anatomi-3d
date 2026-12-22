@@ -71,8 +71,23 @@ const KATEGORI: Record<string, readonly [string, string]> = {
   Vein: ['Vena', 'Vein'],
   'Pulmonary artery': ['Arteri pulmonalis', 'Pulmonary artery'],
   'Pulmonary vein': ['Vena pulmonalis', 'Pulmonary vein'],
+  Cortex: ['Korteks serebri', 'Cerebral cortex'],
+  Nucleus: ['Nukleus & ganglia basal', 'Nuclei & basal ganglia'],
+  'White matter': ['Substansia alba', 'White matter'],
+  Ventricle: ['Ventrikel', 'Ventricles'],
+  'Choroid plexus': ['Pleksus koroideus', 'Choroid plexus'],
+  Dura: ['Dura mater', 'Dura mater'],
+  Brainstem: ['Batang otak', 'Brainstem'],
+  Cerebellum: ['Serebelum', 'Cerebellum'],
+  'Spinal grey': ['Medula spinalis, substansia grisea', 'Spinal cord, grey matter'],
+  'Spinal white': ['Medula spinalis, substansia alba', 'Spinal cord, white matter'],
+  Nerve: ['Saraf & ganglion', 'Nerves & ganglia'],
+  Eye: ['Mata & kelenjar lakrimal', 'Eye & lacrimal apparatus'],
+  'Eye media': ['Kornea, lensa & isi bola mata', 'Cornea, lens & ocular media'],
   Lain: ['Lainnya', 'Other'],
 };
+
+export const adaNamaKategori = (kat: string): boolean => kat in KATEGORI;
 
 export function namaKategori(b: Bahasa, kat: string): string {
   const k = KATEGORI[kat];

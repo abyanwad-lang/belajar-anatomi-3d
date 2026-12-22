@@ -2,8 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cariStruktur, normalisasi } from '../cari';
+import { buatBlok, kameraTujuan, penghalang, type Geometri } from '../halang';
 import { jawab, kandidatKuis, lanjut, mulaiRonde, RADIUS_MIN_KUIS, selesai, SOAL_PER_RONDE, sudahDijawab } from '../kuis';
 import { hitungTampak, KAT_MATI_AWAL, LAPISAN_AWAL, LAPISAN_KOSONG } from '../lapisan';
+import { adaNamaKategori } from '../teks';
 import { gabungIndeks, muatIndeks, PAKET, type IndeksPaket, type Struktur } from '../paket';
 
 const ROOT = resolve(__dirname, '../../..');
@@ -40,7 +42,7 @@ describe('paket atlas yang sudah dibangun', () => {
       });
 
       it('hampir semua struktur punya nama Latin TA2, dan grupnya merujuk ke daftar grup', () => {
-        // Yang lolos hanya bursa dan selubung tendon yang tak tercantum di TA2: tampil
+        // Yang lolos hanya beberapa (bursa, selubung tendon) yang tak tercantum di TA2: tampil
         // dengan nama Inggris dan tidak ditanyakan di kuis.
         const tanpa = indeks.struktur.filter((s) => !s.la).length;
         expect(tanpa / indeks.struktur.length).toBeLessThan(0.03);
@@ -48,10 +50,20 @@ describe('paket atlas yang sudah dibangun', () => {
       });
 
       it('tidak memuat komponen pihak ketiga berlisensi non-komersial', () => {
-        // Telinga dalam (Dundee, CC BY-NC-SA) dan ginjal (Lissie Cowley, CC BY-NC), termasuk
-        // pembuluh intrarenal yang ditelusuri dari ginjal itu. A./v. renalis gambar Z-Anatomy.
-        const nc = indeks.struktur.filter((s) => /labyrinth|cochlea|semicircular|kidney|intrarenal/i.test(s.en));
+        // Telinga Dundee (CC BY-NC-SA: membran timpani, tulang pendengaran, telinga dalam) dan
+        // ginjal Lissie Cowley (CC BY-NC), termasuk saraf dan pembuluh yang menelusurinya.
+        // A./v. renalis, batang n. VIII, dan nukleusnya bukan dari sana.
+        const nc = indeks.struktur.filter((s) => (
+          /labyrinth|\bcochlea\b|\bcochlear nerve|semicircular|^vestibule|vestibular nerve|kidney|intrarenal/i.test(s.en)
+          || /\b(malleus|incus|stapes)\b|tympanic membrane|auditory tube|auditory ossicle/i.test(s.en)
+        ));
         expect(nc.map((s) => s.id)).toEqual([]);
+        expect(indeks.grup.filter((g) => /auditory ossicle|internal ear|middle ear/i.test(g.en))).toEqual([]);
+      });
+
+      it('tidak memuat struktur yang asal dan lisensinya tidak bisa dipastikan', () => {
+        const ragu = indeks.struktur.filter((s) => /^(white matter of telencephalon|septum pellucidum)$/i.test(s.en));
+        expect(ragu.map((s) => s.id)).toEqual([]);
       });
     });
   }
@@ -116,6 +128,70 @@ describe('kuis', () => {
   });
 });
 
+describe('penghalang jawaban kuis', () => {
+  /** Lempeng persegi menghadap kamera di kedalaman z, dua segitiga. */
+  function lempeng(daftar: { z: number; x?: number; s?: number }[]): Geometri {
+    const posisi: number[] = [];
+    const idx: number[] = [];
+    const rentang = daftar.map(({ z, x = 0, s = 1 }, k) => {
+      posisi.push(x - s, -s, z, x + s, -s, z, x + s, s, z, x - s, s, z);
+      idx.push(...[0, 1, 2, 0, 2, 3].map((j) => j + k * 4));
+      return { i0: k * 6, iN: 6, v0: k * 4, vN: 4, pusat: { x, y: 0, z }, radius: s * Math.SQRT2 };
+    });
+    return { posisi, indeks: idx, rentang };
+  }
+  const kamera = { x: 0, y: 0, z: 10 };
+  // Sasaran kecil di z=0; di depannya dua lapis, satu di samping, satu di belakang.
+  const g = lempeng([{ z: 0, s: 0.5 }, { z: 3 }, { z: 6 }, { z: 3, x: 5 }, { z: -4, s: 3 }]);
+
+  it('semua lapis di antara kamera dan sasaran, bukan yang di samping atau di belakangnya', () => {
+    expect(penghalang(g, kamera, 0, [1, 1, 1, 1, 1])).toEqual([1, 2]);
+  });
+  it('struktur yang sudah dimatikan pemain tidak dihitung', () => {
+    expect(penghalang(g, kamera, 0, [1, 0, 1, 1, 1])).toEqual([2]);
+  });
+  it('dari belakang, penghalangnya yang di sisi itu', () => {
+    expect(penghalang(g, { x: 0, y: 0, z: -10 }, 0, [1, 1, 1, 1, 1])).toEqual([4]);
+  });
+  it('dihitung dari ujung animasi kamera: arah tetap, sasaran dan jarak baru', () => {
+    expect(kameraTujuan({ x: 0, y: 1, z: 5 }, { x: 0, y: 1, z: 0 }, { x: 2, y: 0, z: 0 }, 3)).toEqual({ x: 2, y: 0, z: 3 });
+    // Kamera masih di samping, tetapi bidikannya sudah di sasaran: penutupnya yang di depan sasaran.
+    const akhir = kameraTujuan({ x: 40, y: 0, z: 10 }, { x: 40, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 10);
+    expect(penghalang(g, akhir, 0, [1, 1, 1, 1, 1])).toEqual([1, 2]);
+  });
+  it('blok segitiga hanya mempercepat: hasilnya sama dengan memeriksa semuanya', () => {
+    // 40 struktur acak (benih tetap), masing-masing 90-300 segitiga: beberapa blok per struktur.
+    let b = 11;
+    const acak = () => { b = (b * 16807) % 2147483647; return b / 2147483647; };
+    const posisi: number[] = [];
+    const idx: number[] = [];
+    const rentang = Array.from({ length: 40 }, () => {
+      const c = [acak() * 6 - 3, acak() * 6 - 3, acak() * 6 - 3];
+      const n = 90 + Math.floor(acak() * 210);
+      const i0 = idx.length;
+      const v0 = posisi.length / 3;
+      for (let t = 0; t < n; t++) {
+        const p = c.map((x) => x + acak() * 2 - 1);
+        for (let q = 0; q < 3; q++) { posisi.push(...p.map((x) => x + acak() * 0.3)); idx.push(v0 + t * 3 + q); }
+      }
+      return { i0, iN: n * 3, v0, vN: n * 3, pusat: { x: c[0] + 0.15, y: c[1] + 0.15, z: c[2] + 0.15 }, radius: 2.1 };
+    });
+    const polos: Geometri = { posisi, indeks: idx, rentang };
+    const cepat = { ...polos, blok: buatBlok(polos) };
+    const tampak = rentang.map(() => 1);
+    let ada = 0;
+    for (let s = 0; s < rentang.length; s++) {
+      const semua = penghalang(polos, kamera, s, tampak);
+      expect(penghalang(cepat, kamera, s, tampak)).toEqual(semua);
+      ada += semua.length;
+    }
+    expect(ada).toBeGreaterThan(40);
+  });
+  it('yang terdepan tidak terhalang apa pun', () => {
+    expect(penghalang(g, kamera, 2, [1, 1, 1, 1, 1])).toEqual([]);
+  });
+});
+
 describe('lapisan', () => {
   const rangka: IndeksPaket = {
     paket: 'rangka',
@@ -137,6 +213,12 @@ describe('lapisan', () => {
     ],
   };
   const indeks = gabungIndeks([rangka]);
+  it('setiap kategori jaringan di paket yang siap punya nama dua bahasa', async () => {
+    for (const p of PAKET.filter((x) => x.siap)) {
+      const kat = [...new Set((await muatIndeks[p.id]()).struktur.map((s) => s.kat))];
+      expect(kat.filter((k) => !adaNamaKategori(k))).toEqual([]);
+    }
+  });
   it('paket dibuka dengan ligamen dan kapsul sendi mati, tulang menyala', () => {
     expect(KAT_MATI_AWAL).toContain('Ligament');
     expect(Array.from(hitungTampak(indeks, LAPISAN_AWAL))).toEqual([1, 0, 1]);

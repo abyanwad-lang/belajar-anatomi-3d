@@ -27,6 +27,11 @@ dari aplikasi itu; akses, bahasa, dan navigasi diterima lewat props `BelajarScre
   tanpa lisensi komersial.
 - **BodyParts3D**, © The Database Center for Life Science (DBCLS), Kousaku Okubo,
   CC BY 4.0. <https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html>
+- **Brain for Blender** (Brainder), Anderson Winkler, CC BY-SA 3.0 Unported; turunannya
+  dibagikan di sini dengan versi lisensi yang lebih baru, CC BY-SA 4.0. Rujukan
+  Z-Anatomy untuk korteks serebri. <https://brainder.org/brain-for-blender>
+- **Cranial Nerves and Foramina**, University of Dundee, CAHID, CC BY 4.0 menurut
+  Z-Anatomy. Rujukan Z-Anatomy untuk saraf kranial.
 - Nama Latin dari leksikon TA2 (Terminologia Anatomica 2) milik Z-Anatomy
   (`TA2.csv` pada snapshot yang sama).
 
@@ -41,14 +46,24 @@ dari aplikasi itu; akses, bahasa, dan navigasi diterima lewat props `BelajarScre
 - Nama: tanda titik di ujung dan catatan penyunting dibuang, nama Latin yang tidak ada
   di TA2 (cabang kortikal a. cerebri media) diambil dari Terminologia Neuroanatomica.
   Dua kurva tanpa nama di sumber ("????????", "?x") tidak diambil.
+- Paket saraf: nama kerja FreeSurfer di korteks diganti nama Destrieux dkk. 2010;
+  sumbu dan garis bantu bola mata serta cangkang segmennya dibuang; warna korteks per lobus.
 - Material Z-Anatomy diganti material polos bernama kategori jaringan; warnanya
   ditentukan penampil.
 - Dimampatkan gltfpack (EXT_meshopt_compression, KHR_mesh_quantization).
 
 ## Yang sengaja tidak disertakan
 
-Komponen pihak ketiga di Z-Anatomy yang berlisensi non-komersial: *Anatomy of the
-Inner Ear* (University of Dundee, CC BY-NC-SA 4.0) dan *Kidney* (Lissie Cowley,
-CC BY-NC 4.0), termasuk pembuluh intrarenal yang ditelusuri dari ginjal itu
-(a./v. renalis dan cabang hilusnya gambar Z-Anatomy sendiri dan tetap ada). Tes
-`__tests__/belajar.test.ts` menolak paket yang memuatnya.
+Komponen pihak ketiga di Z-Anatomy yang berlisensi non-komersial:
+
+- *Anatomy of the Inner Ear* (University of Dundee School of Medicine, CC BY-NC-SA 4.0):
+  membran timpani, malleus, incus, stapes, tuba auditiva, vestibulum, cochlea, serta
+  n. vestibularis dan n. cochlearis yang menelusurinya. Batang n. VIII tetap ada.
+- *Kidney* (Lissie Cowley, CC BY-NC 4.0), termasuk pembuluh intrarenal yang ditelusuri
+  dari ginjal itu (a./v. renalis dan cabang hilusnya gambar Z-Anatomy sendiri dan tetap ada).
+
+Struktur yang asalnya tidak bisa dipastikan: Z-Anatomy menyebut rujukan "White matter"
+(University of Washington) tanpa lisensi, jadi *White matter of telencephalon* dan
+*Septum pellucidum* tidak diambil.
+
+Tes `__tests__/belajar.test.ts` menolak paket yang memuat semua itu.

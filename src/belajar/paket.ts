@@ -18,7 +18,7 @@ export const PAKET: readonly Paket[] = [
   { id: 'rangka', nama: { id: 'Rangka & sendi', en: 'Skeleton & joints' }, siap: true },
   { id: 'otot', nama: { id: 'Otot', en: 'Muscles' }, siap: true },
   { id: 'kardio', nama: { id: 'Jantung & pembuluh', en: 'Heart & vessels' }, siap: true },
-  { id: 'saraf', nama: { id: 'Saraf & indra', en: 'Nerves & senses' }, siap: false },
+  { id: 'saraf', nama: { id: 'Saraf & indra', en: 'Nerves & senses' }, siap: true },
   { id: 'visera', nama: { id: 'Organ dalam', en: 'Viscera' }, siap: false },
   { id: 'limfoid', nama: { id: 'Limfoid', en: 'Lymphoid' }, siap: false },
 ];
@@ -30,7 +30,7 @@ export const muatIndeks: Record<PaketId, () => Promise<IndeksPaket>> = {
   rangka: () => import('./data/rangka.json').then((m) => m.default as IndeksPaket),
   otot: () => import('./data/otot.json').then((m) => m.default as IndeksPaket),
   kardio: () => import('./data/kardio.json').then((m) => m.default as IndeksPaket),
-  saraf: () => Promise.reject(new Error('paket saraf belum dibangun')),
+  saraf: () => import('./data/saraf.json').then((m) => m.default as IndeksPaket),
   visera: () => Promise.reject(new Error('paket visera belum dibangun')),
   limfoid: () => Promise.reject(new Error('paket limfoid belum dibangun')),
 };

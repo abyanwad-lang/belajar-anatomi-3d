@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { buatBlok, kameraTujuan, penghalang, type Geometri } from './halang';
 import type { IndeksAtlas, PaketId } from './paket';
 
 /**
@@ -10,6 +11,7 @@ import type { IndeksAtlas, PaketId } from './paket';
  * indeks dan rentang verteks yang bersambung, jadi:
  * - sembunyikan/isolasi = susun ulang buffer indeks dari rentang yang tampil;
  * - sorot = tulis ulang warna verteks rentangnya;
+ * - tembus pandang = rentang penghalang dipindah ke mesh kedua yang berbagi verteks;
  * - ketuk = render id struktur ke satu piksel di bawah jari (GPU picking), bukan
  *   raycast ke 450 ribu segitiga.
  */
@@ -36,6 +38,30 @@ const WARNA_KAT: Record<string, number> = {
   Vein: 0x3f5fae,
   'Pulmonary artery': 0x6a62b8,
   'Pulmonary vein': 0xd0606e,
+  // Saraf: korteks satu kategori, tetapi diwarnai per lobus; sulkus lebih gelap.
+  'Frontal lobe': 0xd9a08c,
+  'Parietal lobe': 0xd8bd7e,
+  'Temporal lobe': 0x9fb98a,
+  'Occipital lobe': 0x93a7cc,
+  'Limbic lobe': 0xbd97c4,
+  Insula: 0xc98f6d,
+  Sulcus: 0xa07f78,
+  'Cortex dalam': 0xd8c6ba,
+  Nucleus: 0xb0708c,
+  'White matter': 0xeee6d6,
+  Ventricle: 0x6fb2d6,
+  'Choroid plexus': 0xb84a52,
+  Dura: 0xcdbfa6,
+  Brainstem: 0xd9bfa2,
+  Cerebellum: 0xcb9a86,
+  'Spinal grey': 0xa98c84,
+  'Spinal white': 0xeee6d6,
+  Nerve: 0xf0cf52,
+  Eye: 0xf1ece4,
+  Iris: 0x6b4a32,
+  Retina: 0xc9705a,
+  Gland: 0xd9a77c,
+  'Eye media': 0xb9d6e2,
 };
 
 /** Kategori dari nama material GLB ('k:Tendon', mungkin berakhiran '.001'). */
@@ -61,6 +87,11 @@ export class AtlasKanvas {
   private pickTarget = new THREE.WebGLRenderTarget(1, 1);
   private mesh: THREE.Mesh | null = null;
   private pickMesh: THREE.Mesh | null = null;
+  private meshTembus: THREE.Mesh | null = null;
+  private tembus: ReadonlySet<number> = new Set();
+  private sasaranTembus: number | null = null;
+  /** Disusun saat pertama dibutuhkan, dibuang bila paket berganti. */
+  private geometriHalang: Geometri | null = null;
   private indeksPenuh = new Uint32Array(0);
   private warnaDasar = new Float32Array(0);
   rentang: RentangStruktur[] = [];
@@ -91,6 +122,8 @@ export class AtlasKanvas {
     this.controls.dampingFactor = 0.12;
     this.controls.minDistance = 0.08;
     this.controls.maxDistance = 6;
+    // Model diputar saat ada sasaran yang dibuka: penghalangnya dihitung lagi dari sudut baru.
+    this.controls.addEventListener('end', () => { if (this.sasaranTembus !== null) this.bukaHalangan(this.sasaranTembus); });
 
     this.resize = new ResizeObserver(() => this.ukur());
     this.resize.observe(wadah);
@@ -222,6 +255,15 @@ export class AtlasKanvas {
     this.bersihkanMesh();
     this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 }));
     this.scene.add(this.mesh);
+    const geoTembus = new THREE.BufferGeometry();
+    for (const n of ['position', 'normal', 'color']) geoTembus.setAttribute(n, geo.getAttribute(n));
+    geoTembus.setIndex(new THREE.BufferAttribute(new Uint32Array(0), 1));
+    geoTembus.boundingSphere = geo.boundingSphere;
+    this.meshTembus = new THREE.Mesh(geoTembus, new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.62, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false,
+    }));
+    this.meshTembus.visible = false;
+    this.scene.add(this.meshTembus);
     this.pickMesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       vertexShader: `attribute float sid; varying vec3 vId;
         void main(){ float i = sid; vId = vec3(mod(i,256.0), mod(floor(i/256.0),256.0), floor(i/65536.0))/255.0;
@@ -242,8 +284,16 @@ export class AtlasKanvas {
       this.pickScene.remove(this.pickMesh);
       (this.pickMesh.material as THREE.Material).dispose();
     }
-    this.mesh = this.pickMesh = null;
+    if (this.meshTembus) {
+      this.scene.remove(this.meshTembus);
+      this.meshTembus.geometry.dispose();
+      (this.meshTembus.material as THREE.Material).dispose();
+    }
+    this.mesh = this.pickMesh = this.meshTembus = null;
     this.sorot.clear();
+    this.tembus = new Set();
+    this.sasaranTembus = null;
+    this.geometriHalang = null;
   }
 
   /** Bingkai kamera ke semua struktur yang tampil, dari depan. */
@@ -294,17 +344,50 @@ export class AtlasKanvas {
 
   setTampak(tampak: Uint8Array) {
     this.tampak = tampak;
-    if (!this.mesh) return;
-    let n = 0;
-    this.rentang.forEach((r, i) => { if (tampak[i]) n += r.iN; });
-    const sub = new Uint32Array(n);
-    let o = 0;
-    this.rentang.forEach((r, i) => {
-      if (!tampak[i]) return;
-      sub.set(this.indeksPenuh.subarray(r.i0, r.i0 + r.iN), o);
-      o += r.iN;
-    });
-    this.mesh.geometry.setIndex(new THREE.BufferAttribute(sub, 1));
+    if (this.sasaranTembus !== null) this.bukaHalangan(this.sasaranTembus);
+    else this.susunIndeks();
+  }
+
+  /**
+   * Tembuskan struktur yang menutupi `i` dari arah kamera; null mengembalikan semuanya.
+   * Selagi kamera beranimasi, yang dihitung posisi akhirnya, bukan posisi saat ini.
+   */
+  bukaHalangan(i: number | null) {
+    this.sasaranTembus = i;
+    if (i === null || !this.mesh) {
+      if (!this.tembus.size) return;
+      this.tembus = new Set();
+    } else {
+      const kamera = this.anim
+        ? kameraTujuan(this.camera.position, this.controls.target, this.anim.ke, this.anim.jKe)
+        : this.camera.position;
+      if (!this.geometriHalang) {
+        const g: Geometri = { posisi: this.mesh.geometry.attributes.position.array, indeks: this.indeksPenuh, rentang: this.rentang };
+        this.geometriHalang = { ...g, blok: buatBlok(g) };
+      }
+      this.tembus = new Set(penghalang(this.geometriHalang, kamera, i, this.tampak));
+    }
+    this.susunIndeks();
+  }
+
+  /** Bagi segitiga yang tampil ke mesh padat dan mesh tembus pandang. */
+  private susunIndeks() {
+    if (!this.mesh || !this.meshTembus) return;
+    const ambil = (pakai: (i: number) => boolean) => {
+      let n = 0;
+      this.rentang.forEach((r, i) => { if (this.tampak[i] && pakai(i)) n += r.iN; });
+      const sub = new Uint32Array(n);
+      let o = 0;
+      this.rentang.forEach((r, i) => {
+        if (!this.tampak[i] || !pakai(i)) return;
+        sub.set(this.indeksPenuh.subarray(r.i0, r.i0 + r.iN), o);
+        o += r.iN;
+      });
+      return new THREE.BufferAttribute(sub, 1);
+    };
+    this.mesh.geometry.setIndex(ambil((i) => !this.tembus.has(i)));
+    this.meshTembus.visible = this.tembus.size > 0;
+    this.meshTembus.geometry.setIndex(ambil((i) => this.tembus.has(i)));
   }
 
   /** Warnai struktur: 'pilih' hijau, 'salah' merah, null kembali ke warna jaringannya. */

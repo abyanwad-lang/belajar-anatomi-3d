@@ -21,9 +21,10 @@ export const LAPISAN_KOSONG: Lapisan = { katMati: new Set(), grupMati: new Set()
  * Jaringan yang mati saat paket dibuka. Ligamen dan kapsul sendi menyelimuti tulang
  * (ligamentum longitudinale anterius menutup seluruh korpus vertebra dari depan),
  * jadi tampilan pertama tulangnya dulu; pemain menyalakannya lewat Lapisan. Fasia
- * (fascia lata, fascia brachii) membungkus otot seperti kaus kaki, jadi ikut mati.
+ * (fascia lata, fascia brachii) membungkus otot seperti kaus kaki, jadi ikut mati. Dura
+ * spinalis menutup medula spinalis, dan kornea menutup iris karena penampil ini padat.
  */
-export const KAT_MATI_AWAL: readonly string[] = ['Ligament', 'Articular capsule', 'Fascia'];
+export const KAT_MATI_AWAL: readonly string[] = ['Ligament', 'Articular capsule', 'Fascia', 'Dura', 'Eye media'];
 
 export const LAPISAN_AWAL: Lapisan = { ...LAPISAN_KOSONG, katMati: new Set(KAT_MATI_AWAL) };
 

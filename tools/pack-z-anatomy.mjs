@@ -28,6 +28,8 @@ execFileSync(process.execPath, [
   resolve(ROOT, 'node_modules/gltfpack/cli.js'),
   '-i', resolve(RAW, `${paket}.glb`), '-o', resolve(OUT_GLB, `${paket}.glb`),
   '-cc', '-kn', '-km',
+  // Saraf tepi setipis setengah milimeter: petak 14 bit (0,1 mm) membuatnya bergerigi.
+  ...(paket === 'saraf' ? ['-vp', '16'] : []),
 ], { stdio: 'inherit' });
 
 // TA2.csv: tiap baris dibungkus kutip, isinya dipisah titik koma.
@@ -39,6 +41,7 @@ for (const baris of readFileSync(resolve(ROOT, 'output/z-anatomy/sources/TA2.csv
 // Nama yang tidak tercantum di TA2: cabang kortikal a. cerebri media ada di
 // Terminologia Neuroanatomica (FIPAT 2017), bukan TA2; sisanya beda tulis.
 const LATIN_TAMBAHAN = new Map(Object.entries({
+  'sense organs': 'Organa sensuum',
   'proximal lateral striate branches': 'Rami striati laterales proximales',
   'distal lateral striate branches': 'Rami striati laterales distales',
   'insular branches of middle cerebral artery (m2-segment)': 'Rami insulares arteriae mediae cerebri (M2)',
@@ -53,11 +56,49 @@ const LATIN_TAMBAHAN = new Map(Object.entries({
   'artery of precentral sulcus': 'Arteria sulci precentralis',
   'middle genicular artery': 'Arteria media genus',
 }));
-const latin = (en) => ta2.get(en.toLowerCase()) ?? LATIN_TAMBAHAN.get(en.toLowerCase()) ?? '';
+const latin = (en) => (ta2.get(en.toLowerCase()) ?? LATIN_TAMBAHAN.get(en.toLowerCase()) ?? '')
+  .replace(/^Trucus\b/, 'Truncus'); // salah ketik di TA2.csv
+
+// Korteks Z-Anatomy memakai parselasi Destrieux dengan nama kerja FreeSurfer
+// ("Lat_Fis-post", "Orbital gyri (Frontomarginal gyrus and sulcus*)"). Nama tampilnya
+// menurut Destrieux dkk. 2010 (NeuroImage 53:1-15); Latin dari TA2 bila ada, selain itu
+// padanan nama Destrieux-nya.
+const KORTEKS = new Map(Object.entries({
+  'Cingulate sulcus (Marginal part*)': ['Marginal branch of cingulate sulcus'],
+  'Anterior occipital sulcus*': ['Anterior occipital sulcus', 'Sulcus occipitalis anterior'],
+  'Orbital gyri (Frontomarginal gyrus and sulcus*)': ['Frontomarginal gyrus and sulcus', 'Gyrus et sulcus frontomarginalis'],
+  'Paracentral gyrus and sulcus*': ['Paracentral lobule and sulcus', 'Lobulus et sulcus paracentralis'],
+  'Transverse frontopolar gyrus and sulcus*': ['Transverse frontopolar gyri and sulci', 'Gyri et sulci frontopolares transversi'],
+  'Straight gyrus (Gyrus rectus)': ['Straight gyrus'],
+  'Lat_Fis-ant-Vertical': ['Ascending ramus of lateral sulcus', 'Ramus ascendens sulci lateralis'],
+  'Lat_Fis-ant-Horizont': ['Anterior ramus of lateral sulcus', 'Ramus anterior sulci lateralis'],
+  'Lat_Fis-post': ['Posterior ramus of lateral sulcus', 'Ramus posterior sulci lateralis'],
+  'Orbital sulci (H-shaped orbital sulci*)': ['Orbital sulci'],
+  'Orbital sulci (Lateral Orbital sulcus*)': ['Lateral orbital sulcus', 'Sulcus orbitalis lateralis'],
+  'Precentral sulcus (inferior part)*': ['Inferior part of precentral sulcus', 'Pars inferior sulci precentralis'],
+  'Precentral sulcus (Superior part)*': ['Superior part of precentral sulcus', 'Pars superior sulci precentralis'],
+  'Inferior occipital gyrus and sulcus*': ['Inferior occipital gyrus and sulcus', 'Gyrus et sulcus occipitalis inferior'],
+  'Lateral occipital gyrus (Middle occipital gyrus*)': ['Middle occipital gyrus', 'Gyrus occipitalis medius'],
+  'Lunate sulcus': ['Lunate sulcus', 'Sulcus lunatus'],
+  'Superior temporal gyrus (Lateral part)': ['Superior temporal gyrus'],
+  'Medial occipitotemporal gyrus (Parahippocampal*)': ['Parahippocampal gyrus', 'Gyrus parahippocampalis'],
+  'Occipitotemporal sulcus (Lateral part*)': ['Lateral occipitotemporal sulcus', 'Sulcus occipitotemporalis lateralis'],
+  'Insula (Subcentral gyrus and ant. and post. sulci*)': ['Subcentral gyrus and sulci', 'Gyrus et sulci subcentrales'],
+  'Cingulate gyrus and sulcus (Middle anterior part)': ['Middle anterior part of cingulate gyrus and sulcus', 'Pars media anterior gyri et sulci cinguli'],
+  'Cingulate gyrus and sulcus (Middle posterior part)': ['Middle posterior part of cingulate gyrus and sulcus', 'Pars media posterior gyri et sulci cinguli'],
+  'Cingulate gyrus and sulcus (Posterior dorsal part)': ['Posterior dorsal part of cingulate gyrus', 'Pars posterior dorsalis gyri cinguli'],
+  'Cingulate gyrus (Posteroventral part*)': ['Isthmus of cingulate gyrus'],
+  'Posterior transverse collateral sulcus': ['Posterior transverse collateral sulcus', 'Sulcus collateralis transversus posterior'],
+  'Sulcus interm_prim-Jensen': ['Primary intermediate sulcus (Jensen)', 'Sulcus intermedius primus'],
+}));
+for (const [en, la] of KORTEKS.values()) if (la) LATIN_TAMBAHAN.set(en.toLowerCase(), la);
 
 /** Salah ketik di nama objek Z-Anatomy; id node tetap nama aslinya. */
 function bersihkanNama(en) {
+  if (KORTEKS.has(en)) return KORTEKS.get(en)[0];
   return en
+    .replace(/\s{2,}/g, ' ')
+    .replace(/'$/, '') // kembaran di sumber: "Central canal'"
     .replace(/\s*\(\/\/[^)]*\)$/, '') // catatan penyunting: "Inferior vein of left ventricle (//Posterior '')"
     .replace(/\(M(\d) segment\)$/, '(M$1-segment)')
     .replace(/\.+$/, '')
