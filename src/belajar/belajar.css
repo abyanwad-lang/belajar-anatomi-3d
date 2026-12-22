@@ -1,0 +1,109 @@
+.bl-root {
+  position: fixed; inset: 0; z-index: 40; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, #1d3a3a 0%, #0f2224 55%, #081315 100%);
+  color: #eee6d4; font-family: inherit;
+}
+.bl-kanvas { position: absolute; inset: 0; }
+.bl-kanvas canvas { display: block; }
+
+.bl-kepala {
+  position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 12px 8px;
+  background: linear-gradient(#081315e6, #08131500); pointer-events: none;
+}
+.bl-kepala > * { pointer-events: auto; }
+.bl-judul { font-size: 16px; font-weight: 700; margin: 0; flex: 1; letter-spacing: .2px; }
+.bl-tab { display: flex; background: #ffffff14; border: 1px solid #f1c47640; border-radius: 999px; padding: 2px; }
+.bl-tab button { border: 0; background: none; color: #e2d3b4; font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 999px; }
+.bl-tab button[aria-selected='true'] { background: #e2c27e; color: #17372e; }
+.bl-tab button:disabled { opacity: .45; }
+
+.bl-ikon {
+  width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px;
+  background: #ffffff14; border: 1px solid #f1c47640; color: #e2d3b4;
+}
+.bl-ikon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bl-ikon:disabled { opacity: .4; }
+
+.bl-paket {
+  position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 46px); left: 0; right: 0;
+  display: flex; gap: 6px; overflow-x: auto; padding: 0 12px 4px; scrollbar-width: none;
+}
+.bl-paket::-webkit-scrollbar { display: none; }
+.bl-chip {
+  flex: none; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+  padding: 6px 11px; border-radius: 999px; background: #0b1c1ecc; border: 1px solid #f1c4763d; color: #e2d3b4;
+}
+.bl-chip.aktif { background: #e2c27e; color: #17372e; border-color: #e2c27e; }
+.bl-chip small { font-size: 10px; font-weight: 600; opacity: .7; }
+.bl-chip .bl-kunci { opacity: 1; color: #f1c476; }
+.bl-chip.aktif .bl-kunci { color: #17372e; }
+.bl-chip:disabled { opacity: .5; }
+
+.bl-cari { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 84px); left: 12px; right: 60px; max-width: 380px; }
+.bl-cari input {
+  width: 100%; box-sizing: border-box; font-size: 14px; padding: 9px 12px; border-radius: 12px;
+  background: #0b1c1ee6; border: 1px solid #f1c4763d; color: #f3ead6; outline: none;
+}
+.bl-cari input:focus { border-color: #e2c27e; }
+.bl-hasil {
+  list-style: none; margin: 6px 0 0; padding: 4px; max-height: 46vh; overflow-y: auto;
+  background: #0b1c1ef2; border: 1px solid #f1c4763d; border-radius: 12px;
+}
+.bl-hasil button { width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 7px 8px; border-radius: 8px; font-size: 13px; }
+.bl-hasil button:hover, .bl-hasil button:focus-visible { background: #ffffff12; }
+.bl-hasil b { font-weight: 600; }
+.bl-hasil em { font-style: normal; opacity: .7; }
+.bl-hasil span { display: block; font-size: 11px; opacity: .6; }
+.bl-kosong { padding: 8px; font-size: 13px; opacity: .7; }
+
+.bl-sisi { position: absolute; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 84px); display: flex; flex-direction: column; gap: 8px; }
+
+.bl-panel {
+  position: absolute; right: 60px; top: calc(max(10px, env(safe-area-inset-top)) + 84px);
+  width: min(300px, calc(100vw - 84px)); max-height: 62vh; overflow-y: auto; box-sizing: border-box;
+  padding: 12px; border-radius: 14px; background: #0b1c1ef5; border: 1px solid #f1c4764d; font-size: 13px;
+}
+.bl-panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; opacity: .65; margin: 6px 0 6px; }
+.bl-panel label { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; }
+.bl-panel label input { margin-top: 2px; accent-color: #e2c27e; }
+.bl-panel label small { display: block; font-size: 11px; opacity: .55; }
+.bl-sumber p { margin: 0 0 6px; font-weight: 600; }
+.bl-sumber ul { margin: 0 0 8px; padding-left: 16px; }
+.bl-sumber li { margin: 4px 0; line-height: 1.35; }
+.bl-sumber a { color: #f1c476; }
+
+.bl-tombol {
+  margin-top: 8px; padding: 7px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
+  background: #ffffff14; border: 1px solid #f1c4764d; color: #e2d3b4;
+}
+
+.bl-tengah { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; pointer-events: none; text-align: center; padding: 24px; }
+.bl-tengah button { pointer-events: auto; }
+.bl-muat { width: 180px; height: 6px; border-radius: 99px; background: #ffffff1a; overflow: hidden; }
+.bl-muat span { display: block; height: 100%; background: #e2c27e; transition: width .2s; }
+
+.bl-kartu {
+  position: absolute; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); margin: 0 auto; max-width: 520px;
+  padding: 12px 14px; border-radius: 16px; background: #0b1c1ef0; border: 1px solid #f1c4764d;
+  box-shadow: 0 10px 30px #0008;
+}
+.bl-petunjuk { margin: 0; font-size: 13px; opacity: .75; text-align: center; }
+.bl-nama { margin: 0; font-size: 18px; font-weight: 700; color: #f6eedc; }
+.bl-nama em { font-style: normal; font-weight: 500; opacity: .7; font-size: 15px; }
+.bl-en { margin: 2px 0 0; font-size: 13px; opacity: .75; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bl-kat { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: #ffffff14; }
+.bl-jejak { margin: 6px 0 0; font-size: 11px; opacity: .55; }
+.bl-aksi { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.bl-aksi button {
+  flex: 1; min-width: 90px; padding: 8px 10px; border-radius: 10px; font-size: 13px; font-weight: 600;
+  background: #ffffff12; border: 1px solid #f1c4764d; color: #e2d3b4;
+}
+.bl-aksi button[aria-pressed='true'], .bl-aksi button.utama { background: #e2c27e; color: #17372e; border-color: #e2c27e; }
+.bl-skor { margin: 0 0 4px; font-size: 12px; opacity: .7; }
+.bl-benar { margin: 6px 0 0; color: #5fe0b6; font-weight: 700; }
+.bl-salah { margin: 6px 0 0; color: #f08a7e; font-weight: 600; }
+
+@media (min-width: 1024px) {
+  .bl-kartu { left: 24px; right: auto; bottom: 24px; width: 420px; margin: 0; }
+}
